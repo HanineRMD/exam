@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: produits_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - boutique-network
+
+  postgres-avis:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: avis_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_avis_data:/var/lib/postgresql/data
+    networks:
+      - boutique-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - boutique-network
+
+  eureka-server:
+    build: ./eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - boutique-network
+
+  produits-service:
+    build: ./produits-service
+    depends_on:
+      - postgres
+      - redis
+      - eureka-server
+    environment:
+      JAVA_VERSION: 25
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/produits_db
+      SPRING_DATASOURCE_USERNAME: user
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_DATA_REDIS_HOST: redis
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8091:8091"
+    networks:
+      - boutique-network
+
+  avis-service:
+    build: ./avis-service
+    depends_on:
+      - postgres-avis
+      - eureka-server
+    environment:
+      JAVA_VERSION: 25
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-avis:5432/avis_db
+      SPRING_DATASOURCE_USERNAME: user
+      SPRING_DATASOURCE_PASSWORD: password
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8092:8092"
+    networks:
+      - boutique-network
+
+  api-gateway:
+    build: ./api-gateway
+    depends_on:
+      - eureka-server
+    environment:
+      JAVA_VERSION: 25
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8090:8090"
+    networks:
+      - boutique-network
+
+networks:
+  boutique-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  postgres_avis_data:
